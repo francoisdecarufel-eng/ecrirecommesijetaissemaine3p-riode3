@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Écrire comme si j'étais quelqu'un d'autre</title>
+    
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- RÈGLE BABEL OBLIGATOIRE -->
+    <script>
+      Babel.registerPreset('react-classic', {
+        presets: [
+          [Babel.availablePresets['react'], { runtime: 'classic' }]
+        ]
+      });
+    </script>
+
+    <style>
+        /* CHANGEMENT CRITIQUE : Utilisation de min-height au lieu de height strict pour éviter les coupures */
+        body, html { min-height: 100vh; margin: 0; font-family: 'Nunito', 'Inter', system-ui, sans-serif; background-color: #f8fafc; overflow-x: hidden; }
+        #root { min-height: 100vh; display: flex; flex-direction: column; }
+        
+        /* Animations fluides */
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade-in { animation: fadeIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        
+        @keyframes pulse-soft { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.02); } }
+        .animate-pulse-soft { animation: pulse-soft 3s infinite ease-in-out; }
+
+        @keyframes popIn { 0% { opacity: 0; transform: scale(0.95); } 100% { opacity: 1; transform: scale(1); } }
+        .animate-pop-in { animation: popIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            50% { transform: translateX(5px); }
+            75% { transform: translateX(-5px); }
+        }
+        .animate-shake { animation: shake 0.4s ease-in-out; }
+
+        /* Scrollbar personnalisée et discrète */
+        ::-webkit-scrollbar { width: 12px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; border: 3px solid #f1f5f9; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel" data-presets="react-classic">
+        const { useState, useEffect, useRef } = React;
+
+        const Icons = {
+            BookOpen: () => <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>,
+            BookMarked: () => <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"></path></svg>,
+            Edit3: () => <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>,
+            Eye: () => <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>,
+            CheckCircle: () => <svg className="w-12 h-12 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>,
+            XCircle: () => <svg className="w-12 h-12 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>,
+            ArrowRight: () => <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>,
+            ArrowLeft: () => <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>,
+            Star: () => <svg className="w-16 h-16 text-amber-400 fill-current" viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"></path></svg>,
+            Heart: () => <svg className="w-8 h-8 text-rose-500 fill-current" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"></path></svg>,
+            Ear: () => <svg className="w-8 h-8 text-cyan-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z"></path><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9.879 16.121A3 3 0 1012.015 11L11 14H9c0 .768.293 1.536.879 2.121z"></path></svg>,
+            Hand: () => <svg className="w-8 h-8 text-orange-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 11.5V14m0-2.5v-6a1.5 1.5 0 113 0m-3 6a1.5 1.5 0 00-3 0v2a7.5 7.5 0 0015 0v-5a1.5 1.5 0 00-3 0m-6-3V11m0-5.5v-1a1.5 1.5 0 013 0v1m0 0V11m0-5.5a1.5 1.5 0 013 0v3m0 0V11"></path></svg>,
+            Brain: () => <svg className="w-8 h-8 text-fuchsia-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"></path></svg>
+        };
+
+        const TabDecouverte = () => {
+            const [step, setStep] = useState(0);
+            const [revealed, setRevealed] = useState(false);
+            const [abeilleStep, setAbeilleStep] = useState(0);
+
+            const abeilleParts = [
+                "Je vole au-dessus du grand jardin vert.",
+                "Le soleil chaud réchauffe mes petites ailes poilues.",
+                "Soudain, j’aperçois une magnifique fleur rouge qui semble cacher un délicieux trésor sucré."
+            ];
+
+            const nextStep = () => { setStep(s => Math.min(s + 1, 2)); setRevealed(false); window.scrollTo({top: 0, behavior: 'smooth'}); };
+            const prevStep = () => { setStep(s => Math.max(s - 1, 0)); setRevealed(false); window.scrollTo({top: 0, behavior: 'smooth'}); };
+
+            return (
+                <div className="flex-1 w-full max-w-7xl mx-auto py-8 px-4 animate-fade-in flex flex-col items-center">
+                    
+                    {/* Navigation de progression */}
+                    <div className="flex flex-wrap justify-center gap-4 md:gap-8 mb-12 w-full">
+                        {['1. Quoi?', '2. Pourquoi?', '3. Comment?'].map((label, idx) => (
+                            <button 
+                                key={idx}
+                                onClick={() => { setStep(idx); setRevealed(false); }}
+                                className={`px-8 py-5 rounded-2xl font-black text-2xl transition-all duration-300 border-b-8 ${
+                                    step === idx 
+                                    ? 'bg-indigo-600 text-white border-indigo-800 shadow-xl transform scale-105' 
+                                    : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-100 hover:text-slate-700'
+                                }`}
+                            >
+                                {label}
+                            </button>
+                        ))}
+                    </div>
+
+                    <div className="bg-white rounded-[2.5rem] shadow-xl border border-slate-200 p-8 md:p-16 w-full relative">
+                        
+                        {/* STEP 0 : QUOI */}
+                        {step === 0 && (
+                            <div className="flex flex-col items-center animate-pop-in">
+                                <h2 className="text-5xl md:text-6xl font-black text-slate-800 mb-8 text-center tracking-tight">Montrer au lieu de Dire</h2>
+                                <p className="text-3xl text-slate-600 max-w-5xl leading-relaxed text-center mb-12 bg-slate-50 p-8 rounded-3xl border border-slate-100">
+                                    Un auteur peut raconter une histoire en utilisant <strong className="text-indigo-600 bg-indigo-50 px-2 rounded-lg">le point de vue d’un personnage</strong> pour nous faire vivre la scène.
+                                </p>
+                                
+                                <div className="flex flex-col xl:flex-row w-full gap-8 xl:gap-12 justify-center items-stretch mt-4">
+                                    {/* DIRE (Exemple faible) */}
+                                    <div className="flex-1 bg-rose-50 rounded-[2.5rem] p-12 border-4 border-rose-200 flex flex-col items-center justify-center relative shadow-sm">
+                                        <div className="absolute -top-8 bg-rose-500 text-white px-10 py-4 rounded-full font-black text-3xl shadow-lg border-4 border-white">DIRE</div>
+                                        <p className="text-4xl md:text-5xl font-black text-rose-900 mt-8 text-center">« Le chien est triste. »</p>
+                                        <p className="mt-10 text-rose-700 text-2xl font-bold bg-white/60 px-8 py-4 rounded-2xl text-center">
+                                            C'est clair, mais on n'imagine pas grand chose dans notre tête...
+                                        </p>
+                                    </div>
+
+                                    {/* MONTRER (Exemple fort) */}
+                                    <div className={`flex-1 bg-emerald-50 rounded-[2.5rem] p-12 border-4 border-emerald-300 flex flex-col items-center justify-center relative shadow-md transition-all duration-700 ${revealed ? 'opacity-100 transform translate-y-0' : 'opacity-0 transform translate-y-12 pointer-events-none'}`}>
+                                        <div className="absolute -top-8 bg-emerald-500 text-white px-10 py-4 rounded-full font-black text-3xl shadow-lg border-4 border-white">MONTRER</div>
+                                        <p className="text-3xl md:text-4xl font-bold text-emerald-900 mt-8 leading-snug italic relative z-10 text-left">
+                                            <span className="text-6xl text-emerald-300 absolute -top-8 -left-6">"</span>
+                                            Mon ventre est vide depuis ce matin. Je marche dans les rues sans savoir où aller. J’espère retrouver l’odeur de ma maison.
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div className="mt-16 text-center w-full">
+                                    {!revealed ? (
+                                        <button onClick={() => setRevealed(true)} className="bg-indigo-600 hover:bg-indigo-700 text-white px-12 py-6 rounded-3xl text-3xl font-black flex items-center justify-center gap-4 transition-transform hover:-translate-y-2 shadow-2xl border-b-8 border-indigo-900 mx-auto w-full md:w-auto">
+                                            <Icons.Eye /> Découvrir comment Montrer
+                                        </button>
+                                    ) : (
+                                        <button onClick={nextStep} className="bg-emerald-600 hover:bg-emerald-700 text-white px-12 py-6 rounded-3xl text-3xl font-black flex items-center justify-center gap-4 transition-transform hover:-translate-y-2 shadow-2xl border-b-8 border-emerald-900 animate-pulse-soft mx-auto w-full md:w-auto">
+                                            Pourquoi c'est mieux ? <Icons.ArrowRight />
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+
+                        {/* STEP 1 : POURQUOI */}
+                        {step === 1 && (
+                            <div className="flex flex-col items-center animate-pop-in">
+                                <h2 className="text-5xl md:text-6xl font-black text-slate-800 text-center mb-12">Faire vivre des émotions</h2>
+                                
+                                <div className="bg-slate-50 p-12 rounded-[3rem] border-2 border-slate-200 w-full max-w-5xl text-center shadow-md relative overflow-hidden mb-12">
+                                    <div className="absolute top-0 left-0 w-full h-3 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500"></div>
+                                    <p className="text-3xl text-slate-500 mb-6 font-black uppercase tracking-widest">Au lieu d'écrire :</p>
+                                    <div className="bg-white py-6 px-10 rounded-3xl inline-block shadow-sm border border-slate-200 mb-12">
+                                        <p className="text-5xl text-slate-800 font-black">« Le chat a peur. »</p>
+                                    </div>
+                                    
+                                    <p className="text-3xl text-indigo-600 mb-6 font-black uppercase tracking-widest">L'auteur nous montre la peur :</p>
+                                    <div className="bg-indigo-50 py-10 px-12 rounded-[2.5rem] border-4 border-indigo-200 shadow-inner relative">
+                                         <span className="text-8xl text-indigo-200 absolute top-2 left-6 font-serif">"</span>
+                                        <p className="text-4xl text-indigo-900 font-bold leading-snug italic relative z-10">
+                                            Mes oreilles bougent au moindre bruit. Je reste caché derrière la clôture. Quelqu’un approche...
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div className="text-center bg-white p-12 rounded-[3rem] border-2 border-slate-100 shadow-lg w-full max-w-5xl">
+                                    <p className="text-4xl font-black text-slate-800 mb-10">Pour "montrer", les auteurs utilisent :</p>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                        <div className="flex items-center gap-6 bg-cyan-50 text-cyan-900 p-8 rounded-3xl text-3xl font-bold border-4 border-cyan-200"><Icons.Ear /> Les sensations</div>
+                                        <div className="flex items-center gap-6 bg-rose-50 text-rose-900 p-8 rounded-3xl text-3xl font-bold border-4 border-rose-200"><Icons.Heart /> Les émotions</div>
+                                        <div className="flex items-center gap-6 bg-fuchsia-50 text-fuchsia-900 p-8 rounded-3xl text-3xl font-bold border-4 border-fuchsia-200"><Icons.Brain /> Les pensées</div>
+                                        <div className="flex items-center gap-6 bg-orange-50 text-orange-900 p-8 rounded-3xl text-3xl font-bold border-4 border-orange-200"><Icons.Hand /> Les actions</div>
+                                    </div>
+                                </div>
+
+                                <div className="flex flex-wrap justify-center gap-6 mt-16 w-full">
+                                    <button onClick={prevStep} className="bg-white border-4 border-slate-300 hover:bg-slate-50 text-slate-700 px-10 py-6 rounded-3xl text-3xl font-black flex items-center gap-4 transition-transform hover:-translate-y-1 w-full md:w-auto justify-center">
+                                        <Icons.ArrowLeft /> Retour
+                                    </button>
+                                    <button onClick={nextStep} className="bg-emerald-600 hover:bg-emerald-700 text-white px-10 py-6 rounded-3xl text-3xl font-black flex items-center gap-4 transition-transform hover:-translate-y-1 shadow-xl border-b-8 border-emerald-900 animate-pulse-soft w-full md:w-auto justify-center">
+                                        Comment faire ? <Icons.ArrowRight />
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* STEP 2 : COMMENT */}
+                        {step === 2 && (
+                            <div className="flex flex-col items-center animate-pop-in">
+                                <h2 className="text-5xl md:text-6xl font-black text-slate-800 text-center mb-12">Écriture partagée</h2>
+                                
+                                <div className="bg-amber-100 border-4 border-amber-300 p-10 rounded-[3rem] w-full max-w-5xl flex flex-col md:flex-row items-center gap-10 shadow-lg mb-12">
+                                    <div className="text-8xl bg-white p-6 rounded-full shadow-md border-4 border-amber-200">🐝</div>
+                                    <div className="flex-1 text-center md:text-left">
+                                        <div className="inline-block bg-amber-500 text-white px-6 py-2 rounded-full font-black text-xl mb-6 uppercase tracking-widest">La Mission</div>
+                                        <p className="text-4xl text-amber-900 font-black mb-6">Je suis une abeille qui doit retrouver une fleur rare.</p>
+                                        <p className="text-3xl text-amber-800 italic bg-white/70 p-6 rounded-2xl font-medium border-l-8 border-amber-500">
+                                            « Je dois réfléchir comme une abeille. Je ne peux pas écrire comme un humain. »
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div className="w-full max-w-5xl bg-white border-4 border-slate-200 rounded-[3rem] p-12 shadow-xl font-serif text-4xl md:text-5xl leading-loose text-slate-800 relative">
+                                    <div className="absolute top-6 right-6 opacity-10 text-slate-400"><Icons.Edit3 /></div>
+                                    
+                                    <div className="space-y-8 min-h-[350px]">
+                                        <p>
+                                            {abeilleStep >= 1 && <span className="animate-pop-in bg-amber-50 rounded-2xl px-6 py-3 inline-block border-b-4 border-amber-200 shadow-sm leading-normal">« {abeilleParts[0]}</span>}
+                                        </p>
+                                        <p>
+                                            {abeilleStep >= 2 && <span className="animate-pop-in bg-orange-50 rounded-2xl px-6 py-3 inline-block border-b-4 border-orange-200 shadow-sm leading-normal">{abeilleParts[1]}</span>}
+                                        </p>
+                                        <p>
+                                            {abeilleStep >= 3 && <span className="animate-pop-in bg-rose-50 rounded-2xl px-6 py-3 inline-block border-b-4 border-rose-200 shadow-sm leading-normal">{abeilleParts[2]} »</span>}
+                                        </p>
+                                    </div>
+
+                                    <div className="mt-12 flex justify-center pt-10 border-t-4 border-slate-100">
+                                        {abeilleStep < 3 ? (
+                                            <button 
+                                                onClick={() => setAbeilleStep(s => s + 1)} 
+                                                className="bg-indigo-600 hover:bg-indigo-700 text-white px-12 py-6 rounded-3xl text-3xl font-black flex items-center justify-center gap-4 transition-transform hover:-translate-y-2 shadow-2xl border-b-8 border-indigo-900 w-full md:w-auto"
+                                            >
+                                                <Icons.Edit3 /> Continuer l'histoire
+                                            </button>
+                                        ) : (
+                                            <div className="bg-emerald-100 text-emerald-900 px-12 py-6 rounded-3xl text-4xl font-black flex items-center justify-center gap-6 animate-pop-in border-4 border-emerald-400 shadow-xl w-full text-center">
+                                                <Icons.CheckCircle /> L'histoire prend vie !
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        const EXERCISES = [
+            {
+                dire: "Le garçon a froid.",
+                contexte: "Je suis un garçon en plein hiver.",
+                consigne: "Choisis les 3 phrases qui MONTRENT que j'ai froid (sans le dire directement).",
+                choix: [
+                    { id: "1a", text: "Mes dents claquent bruyamment sans arrêt.", correct: true },
+                    { id: "1b", text: "Je n'aime vraiment pas la saison de l'hiver.", correct: false },
+                    { id: "1c", text: "Je frotte mes mains glacées l'une contre l'autre.", correct: true },
+                    { id: "1d", text: "Un grand frisson traverse tout mon corps.", correct: true },
+                    { id: "1e", text: "La température est très basse aujourd'hui.", correct: false }
+                ]
+            },
+            {
+                dire: "La fille est fâchée.",
+                contexte: "Je suis une fille à qui on a pris un jouet.",
+                consigne: "Choisis les 3 phrases qui MONTRENT ma colère.",
+                choix: [
+                    { id: "2a", text: "Mes sourcils se froncent fortement.", correct: true },
+                    { id: "2b", text: "Je suis de très mauvaise humeur ce matin.", correct: false },
+                    { id: "2c", text: "Je serre les poings très fort dans mes poches.", correct: true },
+                    { id: "2d", text: "Mon visage devient tout rouge comme une tomate.", correct: true },
+                    { id: "2e", text: "Ce n'est pas juste ce qui arrive en ce moment.", correct: false }
+                ]
+            },
+            {
+                dire: "L'arbre est vieux.",
+                contexte: "Je suis un grand arbre dans la forêt.",
+                consigne: "Choisis les 3 phrases qui MONTRENT mon âge.",
+                choix: [
+                    { id: "3a", text: "Mon écorce est remplie de rides profondes.", correct: true },
+                    { id: "3b", text: "J'ai beaucoup, beaucoup d'années derrière moi.", correct: false },
+                    { id: "3c", text: "Mes branches craquent lourdement sous le vent.", correct: true },
+                    { id: "3d", text: "Mes racines s'enfoncent loin sous la terre depuis longtemps.", correct: true },
+                    { id: "3e", text: "Je suis le plus vieil arbre de toute la forêt.", correct: false }
+                ]
+            }
+        ];
+
+        const TabExperimentation = () => {
+            const [currentIndex, setCurrentIndex] = useState(0);
+            const [selectedIds, setSelectedIds] = useState([]);
+            const [status, setStatus] = useState('playing'); // playing, checking, feedback
+            const [feedbackType, setFeedbackType] = useState(null); // success, error
+
+            const exo = EXERCISES[currentIndex];
+            const correctIds = exo ? exo.choix.filter(c => c.correct).map(c => c.id) : [];
+
+            // Sécurité : on remonte toujours en haut lors d'un changement
+            useEffect(() => {
+                window.scrollTo({top: 0, behavior: 'smooth'});
+            }, [currentIndex]);
+
+            const resetQuestionState = () => { 
+                setSelectedIds([]); 
+                setStatus('playing'); 
+                setFeedbackType(null);
+            };
+
+            const toggleSelection = (id) => {
+                if (status !== 'playing') return;
+                setSelectedIds(prev => {
+                    if (prev.includes(id)) return prev.filter(i => i !== id);
+                    if (prev.length < 3) return [...prev, id]; // On limite à 3 choix
+                    return prev;
+                });
+            };
+
+            const valider = () => {
+                setStatus('checking');
+                const isPerfect = selectedIds.length === 3 && selectedIds.every(id => correctIds.includes(id));
+                
+                setTimeout(() => {
+                    setStatus('feedback');
+                    setFeedbackType(isPerfect ? 'success' : 'error');
+                }, 400);
+            };
+
+            const allerPrecedent = () => {
+                if (currentIndex > 0) {
+                    setCurrentIndex(i => i - 1);
+                    resetQuestionState();
+                }
+            };
+
+            const allerSuivant = () => {
+                if (currentIndex < EXERCISES.length - 1) {
+                    setCurrentIndex(i => i + 1);
+                    resetQuestionState();
+                }
+            };
+
+            return (
+                <div className="flex-1 w-full max-w-7xl mx-auto py-8 px-4 animate-fade-in flex flex-col">
+                    
+                    {/* Header de l'exercice - Navigation libre */}
+                    <div className="flex flex-col md:flex-row justify-between items-center mb-8 bg-white p-6 md:p-8 rounded-[2.5rem] shadow-md border-2 border-slate-200 gap-6">
+                        <button 
+                            onClick={allerPrecedent}
+                            disabled={currentIndex === 0}
+                            className={`px-8 py-4 rounded-2xl font-black text-xl flex items-center gap-3 transition-all ${currentIndex === 0 ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-slate-200 text-slate-700 hover:bg-slate-300'}`}
+                        >
+                            <Icons.ArrowLeft /> Précédent
+                        </button>
+
+                        <div className="flex flex-col items-center">
+                            <div className="text-3xl font-black text-slate-700 uppercase tracking-widest mb-4">Défi {currentIndex + 1} sur {EXERCISES.length}</div>
+                            <div className="flex gap-4">
+                                {EXERCISES.map((_, i) => (
+                                    <div 
+                                        key={i} 
+                                        onClick={() => { setCurrentIndex(i); resetQuestionState(); }}
+                                        className={`w-16 h-5 rounded-full cursor-pointer transition-colors duration-300 ${i === currentIndex ? 'bg-indigo-600 shadow-md' : i < currentIndex ? 'bg-indigo-300' : 'bg-slate-200 hover:bg-slate-300'}`}
+                                    ></div>
+                                ))}
+                            </div>
+                        </div>
+
+                        <button 
+                            onClick={allerSuivant}
+                            disabled={currentIndex === EXERCISES.length - 1}
+                            className={`px-8 py-4 rounded-2xl font-black text-xl flex items-center gap-3 transition-all ${currentIndex === EXERCISES.length - 1 ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-slate-200 text-slate-700 hover:bg-slate-300'}`}
+                        >
+                            Suivant <Icons.ArrowRight />
+                        </button>
+                    </div>
+
+                    <div className="flex flex-col xl:flex-row gap-8 xl:gap-12 flex-1">
+                        
+                        {/* Panneau de gauche : Contexte */}
+                        <div className="xl:w-5/12 bg-slate-800 text-white p-10 md:p-14 rounded-[3rem] shadow-2xl flex flex-col border-4 border-slate-700 relative overflow-hidden">
+                            <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 -mr-10 -mt-10 pointer-events-none"></div>
+                            
+                            <div className="bg-slate-700/80 p-8 rounded-3xl mb-10 border border-slate-600 relative z-10 backdrop-blur-sm shadow-inner">
+                                <p className="text-2xl text-indigo-300 font-black uppercase tracking-widest mb-3">Contexte</p>
+                                <p className="text-4xl font-black leading-snug">{exo.contexte}</p>
+                            </div>
+                            
+                            <div className="relative z-10 mb-10">
+                                <p className="text-3xl text-slate-400 mb-6 font-bold">Au lieu de dire :</p>
+                                <div className="bg-rose-500/10 border-4 border-rose-500/30 p-10 rounded-[2.5rem] relative">
+                                    <div className="absolute -top-6 -right-6 bg-rose-500 text-white rounded-full w-16 h-16 flex items-center justify-center font-black text-4xl shadow-xl border-4 border-slate-800">X</div>
+                                    <p className="text-5xl font-black text-rose-200 italic">« {exo.dire} »</p>
+                                </div>
+                            </div>
+
+                            <div className="mt-auto bg-indigo-900/80 p-10 rounded-[2.5rem] border-2 border-indigo-500/50 relative z-10 backdrop-blur-sm shadow-lg">
+                                <p className="text-4xl font-black text-indigo-200 flex items-center gap-4 mb-6">
+                                    <Icons.Edit3 /> Consigne
+                                </p>
+                                <p className="text-3xl text-indigo-50 leading-relaxed font-medium">{exo.consigne}</p>
+                            </div>
+                        </div>
+
+                        {/* Panneau de droite : Choix interactifs */}
+                        <div className="xl:w-7/12 flex flex-col relative bg-white p-8 md:p-10 rounded-[3rem] shadow-lg border-2 border-slate-200">
+                            
+                            {/* Écran de feedback superposé */}
+                            {status === 'feedback' && (
+                                <div className="absolute inset-0 z-20 flex flex-col items-center justify-center rounded-[3rem] bg-white/95 backdrop-blur-md animate-pop-in p-8 border-8 shadow-2xl m-2"
+                                     style={{ borderColor: feedbackType === 'success' ? '#34d399' : '#fb7185' }}>
+                                    
+                                    <div className="transform scale-150 mb-10">
+                                        {feedbackType === 'success' ? <Icons.CheckCircle /> : <Icons.XCircle />}
+                                    </div>
+                                    
+                                    <h3 className={`text-6xl font-black mb-8 ${feedbackType === 'success' ? 'text-emerald-700' : 'text-rose-700'}`}>
+                                        {feedbackType === 'success' ? 'Excellent !' : 'Presque...'}
+                                    </h3>
+                                    
+                                    <p className="text-3xl text-slate-700 mb-12 text-center max-w-2xl leading-relaxed">
+                                        {feedbackType === 'success' 
+                                            ? "Ces phrases montrent parfaitement la situation par des actions ou des sensations fortes." 
+                                            : "Certaines phrases 'disent' l'information au lieu de la 'montrer'. Cherche les actions physiques et les sensations."}
+                                    </p>
+                                    
+                                    {feedbackType === 'success' ? (
+                                        currentIndex < EXERCISES.length - 1 ? (
+                                            <button onClick={allerSuivant} className="bg-emerald-600 hover:bg-emerald-700 text-white px-12 py-6 rounded-3xl text-3xl font-black shadow-2xl border-b-8 border-emerald-900 transition-transform hover:-translate-y-2 flex items-center gap-4">
+                                                Défi Suivant <Icons.ArrowRight />
+                                            </button>
+                                        ) : (
+                                            <button onClick={() => {setCurrentIndex(0); resetQuestionState();}} className="bg-indigo-600 hover:bg-indigo-700 text-white px-12 py-6 rounded-3xl text-3xl font-black shadow-2xl border-b-8 border-indigo-900 transition-transform hover:-translate-y-2">
+                                                Recommencer l'activité
+                                            </button>
+                                        )
+                                    ) : (
+                                        <button onClick={resetQuestionState} className="bg-rose-500 hover:bg-rose-600 text-white px-12 py-6 rounded-3xl text-3xl font-black shadow-2xl border-b-8 border-rose-800 transition-transform hover:-translate-y-2">
+                                            Réessayer ce défi
+                                        </button>
+                                    )}
+                                </div>
+                            )}
+
+                            {/* Liste des choix */}
+                            <div className="flex-1 space-y-6 mb-10">
+                                <div className="flex justify-between items-center mb-6 px-4">
+                                    <span className="text-2xl font-bold text-slate-500 uppercase">Sélectionne 3 phrases :</span>
+                                    <div className="flex gap-3">
+                                        {[1, 2, 3].map((num) => (
+                                            <div key={num} className={`w-8 h-8 rounded-full border-4 transition-all ${num <= selectedIds.length ? 'bg-indigo-600 border-indigo-600' : 'border-slate-300 bg-slate-100'}`}></div>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                {exo.choix.map((choix) => {
+                                    const isSelected = selectedIds.includes(choix.id);
+                                    return (
+                                        <button 
+                                            key={choix.id}
+                                            onClick={() => toggleSelection(choix.id)}
+                                            disabled={status !== 'playing'}
+                                            className={`w-full text-left p-6 md:p-8 rounded-[2rem] border-4 transition-all duration-300 flex items-center gap-8 ${
+                                                isSelected 
+                                                ? 'bg-indigo-50 border-indigo-600 shadow-lg transform scale-[1.02] z-10 relative' 
+                                                : 'bg-white border-slate-200 hover:border-indigo-400 hover:bg-slate-50 hover:shadow-md'
+                                            } ${status !== 'playing' ? 'opacity-50 cursor-default' : 'cursor-pointer'}`}
+                                        >
+                                            <div className={`w-12 h-12 rounded-2xl border-4 flex flex-shrink-0 items-center justify-center transition-colors ${isSelected ? 'bg-indigo-600 border-indigo-600' : 'border-slate-300 bg-white'}`}>
+                                                {isSelected && <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="4" d="M5 13l4 4L19 7"></path></svg>}
+                                            </div>
+                                            <span className={`text-3xl leading-snug ${isSelected ? 'text-indigo-950 font-black' : 'text-slate-700 font-bold'}`}>
+                                                {choix.text}
+                                            </span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+
+                            {/* Bouton de validation */}
+                            <button 
+                                onClick={valider}
+                                disabled={selectedIds.length !== 3 || status !== 'playing'}
+                                className={`w-full py-8 rounded-[2rem] text-4xl font-black transition-all duration-300 ${
+                                    selectedIds.length === 3 && status === 'playing'
+                                    ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-2xl border-b-[10px] border-indigo-900 transform hover:-translate-y-2' 
+                                    : 'bg-slate-200 text-slate-400 border-b-8 border-slate-300 cursor-not-allowed'
+                                }`}
+                            >
+                                {status === 'checking' ? 'Vérification...' : 'Valider ma sélection'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const OEUVRE_DATA = [
+            {
+                titre: "L'appétit disparu",
+                page: "Chapitre 2, page 21",
+                texte_oeuvre: "Je n'ai presque pas mangé. Je sais que le repas du matin est le plus important de la journée, mais aujourd'hui je n'ai pas faim.",
+                question: "Que ressent le personnage ici ?",
+                choix: [
+                    { id: 'a', texte: "Il est très excité et joyeux d'aller à l'école.", correct: false },
+                    { id: 'b', texte: "Il ressent de l'anxiété, du stress ou de l'inquiétude.", correct: true },
+                    { id: 'c', texte: "Il est fâché contre ses parents.", correct: false }
+                ],
+                explication: "Le stress ou l'anxiété coupe souvent l'appétit (on a « la boule au ventre »). L'auteur nous MONTRE son stress par son manque d'appétit physique.",
+                dire_equivalent: "J'étais tellement stressé ce matin-là."
+            },
+            {
+                titre: "La marche lourde",
+                page: "Page 24",
+                texte_oeuvre: "Je me suis traîné les pieds pour me rendre au coin de ma rue.",
+                question: "Que nous révèle cette action sur l'état d'esprit du personnage ?",
+                choix: [
+                    { id: 'a', texte: "Il est pressé d'arriver à destination.", correct: false },
+                    { id: 'b', texte: "Ses souliers sont beaucoup trop grands pour lui.", correct: false },
+                    { id: 'c', texte: "Il n'a pas envie d'y aller, il y va à contrecœur.", correct: true }
+                ],
+                explication: "L'action physique de « se traîner les pieds » MONTRE un manque total d'énergie, de motivation ou une réticence profonde.",
+                dire_equivalent: "Je ne voulais vraiment pas y aller."
+            }
+        ];
+
+        const TabOeuvre = () => {
+            const [index, setIndex] = useState(0);
+            const [selectedId, setSelectedId] = useState(null);
+            const [revealed, setRevealed] = useState(false);
+
+            const current = OEUVRE_DATA[index];
+
+            // Sécurité : scroller en haut lors du changement d'extrait
+            useEffect(() => {
+                window.scrollTo({top: 0, behavior: 'smooth'});
+            }, [index]);
+
+            const handleSelect = (id) => {
+                if (revealed) return;
+                setSelectedId(id);
+                const isCorrect = current.choix.find(c => c.id === id).correct;
+                if (isCorrect) {
+                    setTimeout(() => setRevealed(true), 600);
+                }
+            };
+
+            const nextExcerpts = () => {
+                if (index < OEUVRE_DATA.length - 1) {
+                    setIndex(index + 1);
+                    setSelectedId(null);
+                    setRevealed(false);
+                }
+            };
+
+            const resetAll = () => {
+                setIndex(0);
+                setSelectedId(null);
+                setRevealed(false);
+            };
+
+            return (
+                <div className="flex-1 w-full max-w-7xl mx-auto py-8 px-4 animate-fade-in flex flex-col">
+                    
+                    {/* En-tête du livre */}
+                    <div className="bg-amber-100 rounded-[3rem] p-10 border-4 border-amber-300 mb-10 flex flex-col md:flex-row items-center justify-between shadow-lg gap-8">
+                        <div className="flex items-center gap-8">
+                            <div className="bg-amber-500 text-white p-6 rounded-3xl shadow-xl border-4 border-amber-200">
+                                <svg className="w-16 h-16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+                            </div>
+                            <div>
+                                <h2 className="text-4xl md:text-5xl font-black text-amber-900 mb-2">Dans l'œuvre : Mineurs et Vaccinés</h2>
+                                <p className="text-2xl text-amber-800 font-bold">Voyons comment l'auteur utilise le "Montrer" dans son roman.</p>
+                            </div>
+                        </div>
+                        <div className="text-3xl font-black bg-white text-amber-900 px-8 py-4 rounded-2xl border-4 border-amber-400 shadow-md">
+                            Extrait {index + 1} / {OEUVRE_DATA.length}
+                        </div>
+                    </div>
+
+                    <div className="bg-white rounded-[3rem] shadow-2xl border-2 border-slate-200 flex flex-col xl:flex-row overflow-hidden">
+                        
+                        {/* Extrait (Gauche) */}
+                        <div className="xl:w-1/2 p-10 md:p-16 bg-slate-50 border-r-2 border-slate-200 flex flex-col">
+                            <div className="inline-block bg-indigo-600 text-white px-8 py-3 rounded-full font-black text-2xl mb-8 self-start tracking-widest shadow-md">
+                                {current.page}
+                            </div>
+                            <h3 className="text-5xl font-black text-slate-800 mb-10">{current.titre}</h3>
+                            
+                            <div className="bg-white p-12 rounded-[2.5rem] shadow-lg border-l-[12px] border-indigo-500 relative">
+                                <span className="absolute -top-6 -left-6 text-8xl text-indigo-200 font-serif leading-none bg-white rounded-full">"</span>
+                                <p className="text-4xl font-serif text-slate-800 leading-loose italic relative z-10 font-medium">
+                                    {current.texte_oeuvre}
+                                </p>
+                            </div>
+
+                            {revealed && (
+                                <div className="mt-12 animate-pop-in">
+                                    <div className="bg-rose-50 border-4 border-rose-200 p-8 rounded-3xl shadow-inner">
+                                        <p className="text-2xl font-black text-rose-800 uppercase tracking-widest mb-4">Si l'auteur avait choisi de "Dire" :</p>
+                                        <p className="text-3xl text-rose-900 font-bold">« {current.dire_equivalent} »</p>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Interaction (Droite) */}
+                        <div className="xl:w-1/2 p-10 md:p-16 flex flex-col justify-center relative">
+                            {!revealed ? (
+                                <div className="animate-fade-in w-full">
+                                    <h4 className="text-4xl font-black text-slate-800 mb-12 leading-snug">{current.question}</h4>
+                                    <div className="space-y-6">
+                                        {current.choix.map(choix => {
+                                            const isSelected = selectedId === choix.id;
+                                            const isWrong = isSelected && !choix.correct;
+                                            return (
+                                                <button
+                                                    key={choix.id}
+                                                    onClick={() => handleSelect(choix.id)}
+                                                    className={`w-full text-left p-8 rounded-3xl border-4 text-3xl font-bold transition-all duration-300 flex items-center gap-6 ${
+                                                        isWrong ? 'bg-rose-100 border-rose-500 text-rose-900 animate-shake shadow-lg' : 
+                                                        'bg-white border-slate-300 text-slate-700 hover:border-indigo-500 hover:bg-indigo-50 hover:shadow-md'
+                                                    }`}
+                                                >
+                                                    <div className={`w-10 h-10 rounded-full border-4 flex-shrink-0 ${isWrong ? 'border-rose-500 bg-rose-500' : 'border-slate-400 bg-white'}`}></div>
+                                                    <span className="leading-snug">{choix.texte}</span>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="animate-pop-in flex flex-col items-center text-center w-full bg-emerald-50 p-10 rounded-[3rem] border-4 border-emerald-300 shadow-xl">
+                                    <div className="transform scale-150 mb-10"><Icons.CheckCircle /></div>
+                                    <h4 className="text-5xl font-black text-emerald-800 mb-8">Exactement !</h4>
+                                    <p className="text-3xl text-emerald-900 leading-relaxed mb-12 bg-white p-8 rounded-3xl shadow-sm font-medium">
+                                        {current.explication}
+                                    </p>
+                                    
+                                    {index < OEUVRE_DATA.length - 1 ? (
+                                        <button onClick={nextExcerpts} className="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-8 rounded-3xl text-4xl font-black shadow-2xl border-b-[10px] border-indigo-900 transition-transform hover:-translate-y-2 flex items-center justify-center gap-4">
+                                            Extrait suivant <Icons.ArrowRight className="w-10 h-10"/>
+                                        </button>
+                                    ) : (
+                                        <button onClick={resetAll} className="w-full bg-amber-500 hover:bg-amber-600 text-white py-8 rounded-3xl text-4xl font-black shadow-2xl border-b-[10px] border-amber-700 transition-transform hover:-translate-y-2">
+                                            Revoir les extraits
+                                        </button>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const App = () => {
+            const [activeTab, setActiveTab] = useState('decouverte');
+
+            return (
+                <div className="flex flex-col min-h-screen bg-slate-100 font-sans">
+                    
+                    {/* Header principal */}
+                    <header className="bg-white shadow-md z-10 px-6 py-6 md:px-10 flex flex-col 2xl:flex-row items-center justify-between border-b-2 border-slate-200 gap-8 sticky top-0">
+                        <div className="flex items-center gap-6">
+                            <div className="bg-gradient-to-br from-indigo-600 to-purple-700 p-5 rounded-3xl text-white shadow-xl border-2 border-indigo-400">
+                                <Icons.BookOpen />
+                            </div>
+                            <div>
+                                <h1 className="text-4xl md:text-5xl font-black text-slate-800 tracking-tight">Écrire comme si j'étais...</h1>
+                                <p className="text-indigo-600 font-black text-2xl mt-2 uppercase tracking-widest">Montrer au lieu de Dire</p>
+                            </div>
+                        </div>
+
+                        {/* Navigation Principale (Onglets) */}
+                        <div className="flex bg-slate-100 p-3 rounded-[2rem] shadow-inner border-2 border-slate-200 gap-3 w-full 2xl:w-auto overflow-x-auto custom-scrollbar">
+                            <button 
+                                onClick={() => setActiveTab('decouverte')}
+                                className={`px-8 py-5 rounded-3xl font-black text-2xl transition-all duration-300 whitespace-nowrap ${activeTab === 'decouverte' ? 'bg-white text-indigo-700 shadow-lg border-2 border-slate-200 transform scale-[1.02]' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-200'}`}
+                            >
+                                1. Découverte
+                            </button>
+                            <button 
+                                onClick={() => setActiveTab('experimentation')}
+                                className={`px-8 py-5 rounded-3xl font-black text-2xl transition-all duration-300 flex items-center gap-3 whitespace-nowrap ${activeTab === 'experimentation' ? 'bg-white text-indigo-700 shadow-lg border-2 border-slate-200 transform scale-[1.02]' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-200'}`}
+                            >
+                                2. Expérimentation
+                            </button>
+                            <button 
+                                onClick={() => setActiveTab('oeuvre')}
+                                className={`px-8 py-5 rounded-3xl font-black text-2xl transition-all duration-300 flex items-center gap-3 whitespace-nowrap ${activeTab === 'oeuvre' ? 'bg-amber-500 text-white shadow-lg border-2 border-amber-600 transform scale-[1.02]' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-200'}`}
+                            >
+                                <Icons.BookMarked /> 3. Mineurs et Vaccinés
+                            </button>
+                        </div>
+                    </header>
+
+                    {/* Zone de contenu principale (fluide) */}
+                    <main className="flex-1 flex flex-col w-full pb-24 bg-gradient-to-b from-slate-50 to-indigo-50/20">
+                        {activeTab === 'decouverte' && <TabDecouverte />}
+                        {activeTab === 'experimentation' && <TabExperimentation />}
+                        {activeTab === 'oeuvre' && <TabOeuvre />}
+                    </main>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
